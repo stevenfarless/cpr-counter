@@ -2,7 +2,7 @@
    Counter-only operation is allowed. Compatible with the optional update-manager.js.
    Unvalidated prototype: requires browser and workstation validation. */
 'use strict';
-const VERSION='2.5.4', Core=globalThis.CadenceCore;const ids=['offline','network','lockStatus','panel','pulse','round','count','denominator','phase','rateLabel','breathTime','action','stop','dock','dockPulse','dockCountNum','dockDenominator','dockPhase','dockSub','dockAction','dockStop','message','settingsButton','settingsDialog','settingsClose','bpm','minus','plus','mode','theme','sound','visual','volume','gainValue','showBreathTime','testSound','install','fullscreen','update','refreshOffline','appDetailsButton','appDetailsDialog','appDetailsClose','faqButton','faqDialog','faqClose'];
+const VERSION='2.5.5', Core=globalThis.CadenceCore;const ids=['offline','network','lockStatus','panel','pulse','round','count','denominator','phase','rateLabel','breathTime','action','stop','dock','dockPulse','dockCountNum','dockDenominator','dockPhase','dockSub','dockAction','dockStop','message','settingsButton','settingsDialog','settingsClose','bpm','minus','plus','mode','theme','sound','visual','volume','gainValue','showBreathTime','testSound','install','fullscreen','update','refreshOffline','appDetailsButton','appDetailsDialog','appDetailsClose','faqButton','faqDialog','faqClose'];
 const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 let state='idle',round=1,count=0,mode='cycles',sound=false,visual=true;
 let ctx=null,master=null,tone=null,epoch=0,period=60/110,nextBeat=0,raf=0,lastFrame=0,lastPulse=null,lastBreathSecond=-1;

@@ -370,7 +370,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3']) {
+    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3', '2.5.4']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -383,9 +383,9 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.4'); // current release
-  expect(names).toContain('cpr-counter-2.5.3'); // previous release kept
-  expect(names).not.toContain('cpr-counter-2.5.2');
+  expect(names).toContain('cpr-counter-2.5.5'); // current release
+  expect(names).toContain('cpr-counter-2.5.4'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.5.3');
   expect(names).not.toContain('cpr-counter-2.5.1');
   expect(names).not.toContain('cpr-counter-2.5.0');
   expect(names).not.toContain('cpr-counter-2.4.0');
@@ -393,7 +393,7 @@ test('service worker keeps only the current and previous version caches', async 
   expect(names).not.toContain('cpr-counter-2.2.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.5.3').then((c) => c.match('/seed-2.5.3').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.4').then((c) => c.match('/seed-2.5.4').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -556,8 +556,8 @@ test('cleanup: no cards heading or intro, no stopped message, panel top aligns w
   await expect(page.locator('.cards-intro')).toHaveCount(0);
   await expect(page.locator('#cardsSection')).toHaveCount(1);
   // Panel top and first card top align on the wide two-column layout.
-  // The header height is pinned by explicit line-heights, so the offset
-  // does not drift with font metrics.
+  // The header sits above the grid, so the offset is the panel's top
+  // margin against the cards column's padding plus the cards' margin.
   for (const width of [1024, 1280, 1600]) {
     await page.setViewportSize({ width, height: 800 });
     const panelBox = await box(page, '#panel');
@@ -671,4 +671,36 @@ test('settings sheet is full-width on a phone', async ({ page }) => {
   expect(sheet.x).toBe(0);
   expect(sheet.width).toBe(390);
   await expect(page.locator('#bpm')).toBeVisible();
+});
+
+test('header: title and subtitle share one line, buttons sit at the top right', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  // The title and subtitle are on the same line.
+  const h1 = await box(page, 'h1');
+  const sub = await box(page, '.sub');
+  expect(Math.abs(h1.y - sub.y)).toBeLessThanOrEqual(5);
+  // The buttons sit at the header's right edge, Full screen last.
+  const header = await box(page, 'header');
+  const fullscreen = await box(page, '#fullscreen');
+  const settings = await box(page, '#settingsButton');
+  expect(Math.abs((fullscreen.x + fullscreen.width) - (header.x + header.width))).toBeLessThanOrEqual(1);
+  expect(settings.x + settings.width).toBeLessThanOrEqual(fullscreen.x);
+  // On a phone the subtitle hides and the header stays one line, with the
+  // Settings button at the right edge.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const phoneHeader = await box(page, 'header');
+  expect(phoneHeader.height).toBeLessThanOrEqual(48);
+  await expect(page.locator('.sub')).toBeHidden();
+  const phoneSettings = await box(page, '#settingsButton');
+  const phoneHeaderBox = await box(page, 'header');
+  expect(Math.abs((phoneSettings.x + phoneSettings.width) - (phoneHeaderBox.x + phoneHeaderBox.width))).toBeLessThanOrEqual(1);
+});
+
+test('footer pins to the viewport bottom on a short page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const footer = await box(page, 'footer');
+  expect(Math.abs((footer.y + footer.height) - 800)).toBeLessThanOrEqual(1);
 });
