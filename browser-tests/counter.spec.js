@@ -556,8 +556,8 @@ test('cleanup: no cards heading or intro, no stopped message, panel top aligns w
   await expect(page.locator('.cards-intro')).toHaveCount(0);
   await expect(page.locator('#cardsSection')).toHaveCount(1);
   // Panel top and first card top align on the wide two-column layout.
-  // The header height is pinned by explicit line-heights, so the offset
-  // does not drift with font metrics.
+  // The header sits above the grid, so the offset is the panel's top
+  // margin against the cards column's padding plus the cards' margin.
   for (const width of [1024, 1280, 1600]) {
     await page.setViewportSize({ width, height: 800 });
     const panelBox = await box(page, '#panel');

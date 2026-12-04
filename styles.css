@@ -238,7 +238,6 @@ body[data-theme="amber"] { --cue: #886b43; --edge: #c9ab7b; --button: #e0c598; }
 @media (max-height: 520px) and (orientation: landscape) {
   body { padding: 10px 14px 0; }
   header { margin-bottom: 0; }
-  h1 { margin-bottom: 2px; }
   .sub { display: none; }
   #panel { min-height: 0; height: auto; padding: 8px 0; margin: 8px 0; }
   #round { font-size: 16px; }
