@@ -87,10 +87,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
    so a stop leaves the element empty instead of reserving a blank gap.
    Live prompts (breath phase, faults, sound test) still show. */
 #message:empty { display: none; }
-/* The settings summary is a button that opens the settings sheet; it
-   keeps the look of a status line, not a button. */
-#configSummary { font-size: .85rem; color: #bbcdd6; margin: 0 0 10px; overflow-wrap: anywhere; background: transparent; border: 0; padding: 0; min-height: 0; text-align: left; cursor: pointer; }
-#configSummary:hover { color: #e7eef2; text-decoration: underline; }
 
 /* Reference cards with a metronome that never leaves the screen.
    Wide screens: two columns, metronome pinned on the left while the
@@ -251,7 +247,6 @@ body[data-theme="amber"] { --cue: #886b43; --edge: #c9ab7b; --button: #e0c598; }
   #rateLabel, #breathTime { margin-top: 4px; }
   .primary { min-height: 56px; font-size: 1.1rem; }
   #message { min-height: 1.5em; margin: 8px 0; }
-  #configSummary { margin-bottom: 6px; }
 }
 
 /* Short landscape in the two-column layout: shorter header and compact

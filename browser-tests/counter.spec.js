@@ -54,13 +54,12 @@ test.afterEach(async ({ page }) => {
   await stopIfRunning(page).catch(() => {});
 });
 
-test('fresh launch: labels, defaults, and configuration summary', async ({ page }) => {
+test('fresh launch: labels and defaults', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#action')).toHaveText('Start round 1');
   await expect(page.locator('#stop')).toBeDisabled();
   await expect(page.locator('#count')).toHaveText('—');
   await expect(page.locator('#phase')).toHaveText('Ready');
-  await expect(page.locator('#configSummary')).toHaveText('110 BPM · 30:2 · Sound off · Visual pulse on');
   // The settings sheet starts closed; the header button opens it.
   await expect(page.locator('#settingsDialog')).not.toBeVisible();
   await expect(page.locator('#settingsButton')).toBeVisible();
@@ -84,7 +83,8 @@ test('counter-only start works and output toggles do not stop the counter', asyn
   // Both outputs off: sound starts off; turn the visual pulse off too.
   await openSettings(page);
   await page.click('#visual');
-  await expect(page.locator('#configSummary')).toContainText('Counter only');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#visual')).toHaveAttribute('aria-pressed', 'false');
   await page.click('#action');
   await expect(page.locator('#phase')).toHaveText('Compressions', { timeout: 10000 });
   await waitForCount(page, 2);
@@ -92,10 +92,11 @@ test('counter-only start works and output toggles do not stop the counter', asyn
   await page.click('#settingsButton');
   // Re-enable sound mid-session, then disable it again: counting continues.
   await page.click('#sound');
-  await expect(page.locator('#configSummary')).toContainText('Sound on');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true');
   await waitForCount(page, 4);
   await page.click('#sound');
-  await expect(page.locator('#configSummary')).toContainText('Counter only');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#visual')).toHaveAttribute('aria-pressed', 'false');
   await waitForCount(page, 6);
 });
 
@@ -153,7 +154,7 @@ test('Stop preserves round and count; a new session resets to round 1, cue 1', a
   await waitForCount(page, 1);
 });
 
-test('settings sheet closes on start and the summary stays visible', async ({ page }) => {
+test('settings sheet closes on start', async ({ page }) => {
   await page.goto('/');
   // The sheet starts closed; open it, then start a round: it closes.
   await expect(page.locator('#settingsDialog')).not.toBeVisible();
@@ -161,8 +162,6 @@ test('settings sheet closes on start and the summary stays visible', async ({ pa
   await expect(page.locator('#settingsDialog')).toBeVisible();
   await startAtBpm(page, 120);
   await expect(page.locator('#settingsDialog')).not.toBeVisible();
-  await expect(page.locator('#configSummary')).toBeVisible();
-  await expect(page.locator('#configSummary')).toHaveText('120 BPM · 30:2 · Sound off · Visual pulse on');
 });
 
 test('counter and primary controls do not move across counts 9, 10, 29, 30 and breath', async ({ page }) => {
@@ -333,10 +332,10 @@ test('short landscape keeps Start and Stop reachable; labels do not clip at 200%
   }
 });
 
-test('narrow portrait keeps the counter, controls, and summary visible', async ({ page }) => {
+test('narrow portrait keeps the counter and controls visible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  for (const sel of ['#count', '#action', '#stop', '#configSummary', '#settingsButton']) {
+  for (const sel of ['#count', '#action', '#stop', '#settingsButton']) {
     await expect(page.locator(sel)).toBeVisible();
   }
   await startAtBpm(page, 120);
@@ -621,8 +620,8 @@ test('settings sheet opens beside the panel and closes from its button, Esc, and
   await page.click('#action');
   await expect(page.locator('#phase')).toHaveText('Compressions', { timeout: 10000 });
   await expect(sheet).not.toBeVisible();
-  // Reopen from the summary line, then close with Esc.
-  await page.click('#configSummary');
+  // Reopen from the header button, then close with Esc.
+  await page.click('#settingsButton');
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).not.toBeVisible();
