@@ -2,7 +2,7 @@
 
 Dispatcher reference cards for the CPR Counter app. Each card is a `<details>` block so it renders collapsed; tap the title to expand. The Narcan section inside Adult CPR is nested and collapsed by default, since not every call needs it.
 
-Content follows the 2025 AHA Guidelines for CPR and ECC.
+Transcribed verbatim from the dispatcher reference cards.
 
 <details>
 <summary>Adult CPR</summary>
@@ -32,7 +32,7 @@ Content follows the 2025 AHA Guidelines for CPR and ECC.
 5. Put the heel of your hand on the center of their chest, right between the nipples.
 6. Put your other hand on top of your first hand.
 7. Straighten your arms and position your shoulders directly over your hands.
-8. Push down hard and fast at least 2 inches, and no more than 2.4 inches, allowing the chest to rise after each push.
+8. Push down hard and fast approximately 2 inches, allowing the chest to rise after each push.
 9. Do the 30 times and count out loud with me: 1, 2, 3, 4, ... (100–120 compressions per minute)
 
 After 30 compressions go to ventilations.
@@ -42,7 +42,7 @@ After 30 compressions go to ventilations.
 1. With one hand, pinch the nose closed.
 2. With your other hand, tilt the head back by lifting the chin.
 3. Cover their mouth completely with yours.
-4. Give 2 breaths, each over about 1 second, and watch for chest rise.
+4. Give 2 quick breaths and watch for chest rise.
 
 Go back to compressions.
 
@@ -51,7 +51,7 @@ Count out loud with me to keep proper pace: 1, 2, 3, 4, ... (After 30 compressio
 ### Foreign Body Airway Obstruction (Confirmed Choking / Now Unconscious)
 
 - Look inside mouth, remove any obvious obstruction.
-- If object removed, tell caller to give two breaths, each over about 1 second, before starting compressions.
+- If object removed, tell caller to give two quick breaths before starting compressions.
 - If object is NOT removed, begin compressions as directed above.
 
 Only ask if an AED is available if in a PUBLIC place, with more than one rescuer. Only bare the chest if an AED is available for pad placement.
@@ -85,7 +85,7 @@ After 30 compressions, go to ventilations.
 
 1. Lift the chin so the head tilts slightly back.
 2. Completely cover patients mouth and nose with your mouth to create airtight seal. (If unable to cover mouth and nose, pinch nose closed with hand and cover mouth with your mouth)
-3. Give 2 breaths, each over about 1 second, and watch for chest rise.
+3. Give 2 quick breaths and watch for chest rise.
 4. Go back to compressions. Count out loud with me to keep proper pace 1, 2, 3, 4, ...
 
 After 30 compressions, repeat ventilation instructions.
@@ -102,7 +102,7 @@ If the infant is coughing and can breathe or talk (babble), encourage them to ke
 **Give 5 chest thrusts**
 
 - Turn the infant over.
-- Place the heel of one hand in the middle of the chest, just below the nipple line.
+- Place 2 fingers in the middle of the chest, just below the nipple line.
 - Give 5 quick chest thrusts downward (about 1 thrust per second).
 
 Repeat 5 back blows, then 5 chest thrusts. Keep going until the object comes out.
@@ -150,7 +150,7 @@ After 30 compressions, go to ventilations.
 1. With one hand, pinch the nose closed.
 2. With your other hand, lift the chin so the head tilts back slightly.
 3. Cover their mouth completely with your mouth.
-4. Give 2 breaths, each over about 1 second, and watch for the chest to rise.
+4. Give 2 quick breaths and watch for the chest to rise.
 5. Go back to compressions right away.
 6. Count out loud with me to keep proper pace: 1, 2, 3, 4, ...
 
@@ -211,7 +211,7 @@ Only ask if an AED is available if in a PUBLIC place, with more than one rescuer
 ### 3. Infant (Under 1 Year Old)
 
 1. Give 5 back slaps. Place the infant face down on your forearm, supporting the head and jaw with your hand. Use the heel of your hand to give 5 firm back slaps between the shoulder blades.
-2. Give 5 chest thrusts. Turn the infant over, still supporting the head and neck. Place the heel of one hand in the middle of the chest, just below the nipple line. Give 5 quick chest thrusts downward (about 1 thrust per second).
+2. Give 5 chest thrusts. Turn the infant over, still supporting the head and neck. Place 2 fingers in the middle of the chest, just below the nipple line. Give 5 quick chest thrusts downward (about 1 thrust per second).
 
 Repeat steps 1 and 2 until: The object comes out or The infant becomes unresponsive.
 
