@@ -348,7 +348,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1']) {
+    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -361,15 +361,16 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.2'); // current release
-  expect(names).toContain('cpr-counter-2.5.1'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.3'); // current release
+  expect(names).toContain('cpr-counter-2.5.2'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.5.1');
   expect(names).not.toContain('cpr-counter-2.5.0');
   expect(names).not.toContain('cpr-counter-2.4.0');
   expect(names).not.toContain('cpr-counter-2.3.0');
   expect(names).not.toContain('cpr-counter-2.2.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.5.1').then((c) => c.match('/seed-2.5.1').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.2').then((c) => c.match('/seed-2.5.2').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -525,7 +526,6 @@ test('settings controls do not overflow their grid in the two-column layout', as
 });
 
 test('cleanup: no cards heading or intro, no stopped message, panel top aligns with first card', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   // The reference-cards heading and its intro paragraph are gone.
   await expect(page.locator('#cardsHeading')).toHaveCount(0);
@@ -534,11 +534,24 @@ test('cleanup: no cards heading or intro, no stopped message, panel top aligns w
   // Panel top and first card top align on the wide two-column layout.
   // The header height is pinned by explicit line-heights, so the offset
   // does not drift with font metrics.
-  const panelBox = await box(page, '#panel');
-  const cardBox = await box(page, '#cardAdult');
-  expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(3);
+  for (const width of [1024, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 800 });
+    const panelBox = await box(page, '#panel');
+    const cardBox = await box(page, '#cardAdult');
+    expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(3);
+  }
+  // And in short landscape, where the offset is smaller.
+  await page.setViewportSize({ width: 900, height: 400 });
+  const shortPanelBox = await box(page, '#panel');
+  const shortCardBox = await box(page, '#cardAdult');
+  expect(Math.abs(shortPanelBox.y - shortCardBox.y)).toBeLessThanOrEqual(3);
+  // And in narrow short landscape, where the layout is single-column,
+  // the offset must not apply at all: no gap above the cards.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('.content-col')).toHaveCSS('padding-top', '0px');
   // Stopping leaves the status line empty and hidden; the panel still
   // shows Stopped with the preserved round and count.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await startAtBpm(page, 120);
   await waitForCount(page, 3);
   await page.click('#stop');

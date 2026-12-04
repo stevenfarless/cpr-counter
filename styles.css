@@ -218,9 +218,6 @@ body[data-theme="amber"] { --cue: #886b43; --edge: #c9ab7b; --button: #e0c598; }
   header { margin-bottom: 0; }
   h1 { margin-bottom: 2px; }
   .sub { display: none; }
-  /* Shorter header and compact banner here, so the cards need less offset
-     to meet the panel top (80px, measured at 900x400). */
-  .content-col { padding-top: 80px; }
   #panel { min-height: 0; height: auto; padding: 8px 0; margin: 8px 0; }
   #round { font-size: 16px; }
   #count { font-size: clamp(48px, 12vh, 72px); }
@@ -234,6 +231,14 @@ body[data-theme="amber"] { --cue: #886b43; --edge: #c9ab7b; --button: #e0c598; }
   #message { min-height: 1.5em; margin: 8px 0; }
   #configSummary { margin-bottom: 6px; }
   #settingsDetails > summary { padding: 8px 2px; }
+}
+
+/* Short landscape in the two-column layout: shorter header and compact
+   banner, so the cards need less offset to meet the panel top (80px,
+   measured at 900x400). Scoped to the two-column layout: in the
+   single-column layout this would leave an 80px gap above the cards. */
+@media (min-width: 900px) and (max-height: 520px) and (orientation: landscape) {
+  .content-col { padding-top: 80px; }
 }
 
 /* Hide Full screen on mobile/tablet layouts and touch-first devices. */
