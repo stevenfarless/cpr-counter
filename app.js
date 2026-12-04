@@ -330,7 +330,7 @@ for(const card of cards){
 
 // Sheets and dialogs. Settings opens as a non-modal sheet on the right,
 // so the metronome stays usable while it is open; it has no backdrop and
-// closes from its button, the header button, the summary line, or Esc.
+// closes from its button, the header button, or Esc.
 // App details and the reference open as modal dialogs; they also close on
 // a backdrop click and on Esc (native dialog behavior).
 el.settingsButton.addEventListener('click',()=>{

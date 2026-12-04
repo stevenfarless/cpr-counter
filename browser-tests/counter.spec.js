@@ -604,7 +604,7 @@ test('reference cards behave as an accordion: opening one closes the others', as
   await expect(cards.nth(4)).not.toHaveAttribute('open', '');
 });
 
-test('settings sheet opens beside the panel and closes from its button, Esc, and the summary line', async ({ page }) => {
+test('settings sheet opens beside the panel and closes from its button and Esc', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   const sheet = page.locator('#settingsDialog');
