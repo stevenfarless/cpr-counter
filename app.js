@@ -2,7 +2,7 @@
    Counter-only operation is allowed. Compatible with the optional update-manager.js.
    Unvalidated prototype: requires browser and workstation validation. */
 'use strict';
-const VERSION='2.5.3', Core=globalThis.CadenceCore;const ids=['offline','network','lockStatus','panel','pulse','round','count','denominator','phase','rateLabel','breathTime','action','stop','dock','dockPulse','dockCountNum','dockDenominator','dockPhase','dockSub','dockAction','dockStop','message','configSummary','settingsDetails','bpm','minus','plus','mode','theme','sound','visual','volume','gainValue','showBreathTime','testSound','install','fullscreen','update','refreshOffline'];
+const VERSION='2.5.4', Core=globalThis.CadenceCore;const ids=['offline','network','lockStatus','panel','pulse','round','count','denominator','phase','rateLabel','breathTime','action','stop','dock','dockPulse','dockCountNum','dockDenominator','dockPhase','dockSub','dockAction','dockStop','message','configSummary','settingsButton','settingsDialog','settingsClose','bpm','minus','plus','mode','theme','sound','visual','volume','gainValue','showBreathTime','testSound','install','fullscreen','update','refreshOffline','appDetailsButton','appDetailsDialog','appDetailsClose','faqButton','faqDialog','faqClose'];
 const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 let state='idle',round=1,count=0,mode='cycles',sound=false,visual=true;
 let ctx=null,master=null,tone=null,epoch=0,period=60/110,nextBeat=0,raf=0,lastFrame=0,lastPulse=null,lastBreathSecond=-1;
@@ -139,8 +139,8 @@ function validate(){
 }
 function beginRound(){
  cancelAudio();epoch=ctx.currentTime+.10;nextBeat=0;lastFrame=0;lastPulse=null;lastBreathSecond=-1;lastLongFrame=0;
- // Settings collapse when a session (re)starts; they stay inspectable.
- el.settingsDetails.open=false;
+ // The settings sheet closes when a session (re)starts; it stays inspectable.
+ if(el.settingsDialog.open)el.settingsDialog.close();
  count=0;state='compressions';render();raf=requestAnimationFrame(tick);
 }
 async function start(){
@@ -338,7 +338,30 @@ for(const card of cards){
  });
 }
 
+// Sheets and dialogs. Settings opens as a non-modal sheet on the right,
+// so the metronome stays usable while it is open; it has no backdrop and
+// closes from its button, the header button, the summary line, or Esc.
+// App details and the reference open as modal dialogs; they also close on
+// a backdrop click and on Esc (native dialog behavior).
+el.settingsButton.addEventListener('click',()=>{
+ el.settingsDialog.open?el.settingsDialog.close():el.settingsDialog.show();
+});
+el.settingsClose.addEventListener('click',()=>el.settingsDialog.close());
+el.configSummary.addEventListener('click',()=>{if(!el.settingsDialog.open)el.settingsDialog.show();});
+// Esc closes a modal dialog natively, but not a non-modal sheet, so the
+// sheet gets its own Esc handler. It yields when a modal dialog is open,
+// so one Esc dismisses the modal and leaves the sheet alone.
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape')return;
+ if(el.appDetailsDialog.open||el.faqDialog.open)return;
+ if(el.settingsDialog.open)el.settingsDialog.close();
+});
+el.appDetailsButton.addEventListener('click',()=>el.appDetailsDialog.showModal());
+el.appDetailsClose.addEventListener('click',()=>el.appDetailsDialog.close());
+el.faqButton.addEventListener('click',()=>el.faqDialog.showModal());
+el.faqClose.addEventListener('click',()=>el.faqDialog.close());
+for(const dialog of [el.appDetailsDialog,el.faqDialog]){
+ dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+}
+
 validate();render();
-// In short landscape the panel and primary controls come first; keep
-// Settings collapsed there so Start/Stop stay reachable without scrolling.
-if(window.matchMedia('(max-height: 520px) and (orientation: landscape)').matches)el.settingsDetails.open=false;
