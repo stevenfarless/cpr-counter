@@ -9,7 +9,8 @@ Content follows the 2025 AHA Guidelines for CPR and ECC.
 
 - Is the patient awake? (Gently shake them and shout.)
 - Is the patient breathing normally?
-- Does the patient have a history of drug abuse? Yes – Do you have Narcan available?
+- Does the patient have a history of drug abuse?
+  - Yes – Do you have Narcan available?
 
 <details>
 <summary>Narcan Instructions</summary>
