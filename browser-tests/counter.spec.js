@@ -370,7 +370,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3', '2.5.4']) {
+    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3', '2.5.4', '2.5.5']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -383,9 +383,11 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.5'); // current release
-  expect(names).toContain('cpr-counter-2.5.4'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.6'); // current release
+  expect(names).toContain('cpr-counter-2.5.5'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.5.4');
   expect(names).not.toContain('cpr-counter-2.5.3');
+  expect(names).not.toContain('cpr-counter-2.5.2');
   expect(names).not.toContain('cpr-counter-2.5.1');
   expect(names).not.toContain('cpr-counter-2.5.0');
   expect(names).not.toContain('cpr-counter-2.4.0');
@@ -393,7 +395,7 @@ test('service worker keeps only the current and previous version caches', async 
   expect(names).not.toContain('cpr-counter-2.2.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.5.4').then((c) => c.match('/seed-2.5.4').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.5').then((c) => c.match('/seed-2.5.5').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -703,4 +705,33 @@ test('footer pins to the viewport bottom on a short page', async ({ page }) => {
   await page.goto('/');
   const footer = await box(page, 'footer');
   expect(Math.abs((footer.y + footer.height) - 800)).toBeLessThanOrEqual(1);
+});
+
+test('footer buttons stay right-aligned when the footer wraps on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  // The label and the buttons wrap to two lines; the buttons sit at the
+  // footer's right edge on the second line, not hanging left under the label.
+  const footer = await box(page, 'footer');
+  const actions = await box(page, '.footerActions');
+  expect(Math.abs((actions.x + actions.width) - (footer.x + footer.width))).toBeLessThanOrEqual(1);
+  expect(actions.y).toBeGreaterThan(footer.y);
+});
+
+test('mobile section gaps share one rhythm', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  // The vertical gaps between the panel, the transport, the cards, and the
+  // footer are all the same (16px), not a mix of tight and loose.
+  const panel = await box(page, '#panel');
+  const transport = await box(page, '.transport');
+  const cards = await box(page, '#cardsSection');
+  const footer = await box(page, 'footer');
+  const gap1 = transport.y - (panel.y + panel.height);
+  const gap2 = cards.y - (transport.y + transport.height);
+  const gap3 = footer.y - (cards.y + cards.height);
+  for (const gap of [gap1, gap2, gap3]) {
+    expect(gap).toBeGreaterThanOrEqual(15);
+    expect(gap).toBeLessThanOrEqual(17);
+  }
 });
