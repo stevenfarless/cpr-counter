@@ -532,13 +532,11 @@ test('cleanup: no cards heading or intro, no stopped message, panel top aligns w
   await expect(page.locator('.cards-intro')).toHaveCount(0);
   await expect(page.locator('#cardsSection')).toHaveCount(1);
   // Panel top and first card top align on the wide two-column layout.
-  // The offset is a measured padding, so it depends on font metrics:
-  // CI renders the header about 6px taller than a local browser does.
-  // 8px covers that variance; a larger gap would mean the layout itself
-  // drifted, not the fonts.
+  // The header height is pinned by explicit line-heights, so the offset
+  // does not drift with font metrics.
   const panelBox = await box(page, '#panel');
   const cardBox = await box(page, '#cardAdult');
-  expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(8);
+  expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(3);
   // Stopping leaves the status line empty and hidden; the panel still
   // shows Stopped with the preserved round and count.
   await startAtBpm(page, 120);
