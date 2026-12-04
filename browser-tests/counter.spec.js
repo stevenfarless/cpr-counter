@@ -348,7 +348,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.1.0', '2.2.0', '2.3.0', '2.4.0', '2.5.0']) {
+    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -361,15 +361,15 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.1'); // current release
-  expect(names).toContain('cpr-counter-2.5.0'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.2'); // current release
+  expect(names).toContain('cpr-counter-2.5.1'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.5.0');
   expect(names).not.toContain('cpr-counter-2.4.0');
   expect(names).not.toContain('cpr-counter-2.3.0');
   expect(names).not.toContain('cpr-counter-2.2.0');
-  expect(names).not.toContain('cpr-counter-2.1.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.5.0').then((c) => c.match('/seed-2.5.0').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.1').then((c) => c.match('/seed-2.5.1').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -546,4 +546,23 @@ test('cleanup: no cards heading or intro, no stopped message, panel top aligns w
   await expect(page.locator('#action')).toHaveText('Start new session');
   await expect(page.locator('#message')).toHaveText('');
   await expect(page.locator('#message')).toBeHidden();
+});
+
+test('reference cards behave as an accordion: opening one closes the others', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('#cardsSection .card');
+  await cards.nth(0).locator(':scope > summary').click();
+  await expect(cards.nth(0)).toHaveAttribute('open', '');
+  await cards.nth(2).locator(':scope > summary').click();
+  await expect(cards.nth(2)).toHaveAttribute('open', '');
+  for (const i of [0, 1, 3, 4]) {
+    await expect(cards.nth(i)).not.toHaveAttribute('open', '');
+  }
+  // Opening another closes the current one, and the open card can be
+  // closed again by tapping its own title.
+  await cards.nth(4).locator(':scope > summary').click();
+  await expect(cards.nth(4)).toHaveAttribute('open', '');
+  await expect(cards.nth(2)).not.toHaveAttribute('open', '');
+  await cards.nth(4).locator(':scope > summary').click();
+  await expect(cards.nth(4)).not.toHaveAttribute('open', '');
 });
