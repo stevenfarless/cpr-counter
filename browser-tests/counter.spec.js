@@ -348,7 +348,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.1.0', '2.2.0', '2.3.0', '2.4.0']) {
+    for (const v of ['2.1.0', '2.2.0', '2.3.0', '2.4.0', '2.5.0']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -361,14 +361,15 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.0'); // current release
-  expect(names).toContain('cpr-counter-2.4.0'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.1'); // current release
+  expect(names).toContain('cpr-counter-2.5.0'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.4.0');
   expect(names).not.toContain('cpr-counter-2.3.0');
   expect(names).not.toContain('cpr-counter-2.2.0');
   expect(names).not.toContain('cpr-counter-2.1.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.4.0').then((c) => c.match('/seed-2.4.0').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.0').then((c) => c.match('/seed-2.5.0').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -461,6 +462,9 @@ test('narrow layout: dock stays hidden until the panel scrolls away, then mirror
   await expect(page.locator('#dock')).toBeHidden();
   await startAtBpm(page, 120);
   await waitForCount(page, 2);
+  // With every card collapsed the page is short enough that the panel
+  // never leaves the viewport; expand a card so the panel can scroll away.
+  await page.locator('#cardAdult > summary').click();
   // Scroll the panel fully out of view; the dock slides in with the same count.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(page.locator('#dock')).toBeVisible();
@@ -518,4 +522,28 @@ test('settings controls do not overflow their grid in the two-column layout', as
       expect(b.x + b.width).toBeLessThanOrEqual(grid.x + grid.width + 1);
     }
   }
+});
+
+test('cleanup: no cards heading or intro, no stopped message, panel top aligns with first card', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  // The reference-cards heading and its intro paragraph are gone.
+  await expect(page.locator('#cardsHeading')).toHaveCount(0);
+  await expect(page.locator('.cards-intro')).toHaveCount(0);
+  await expect(page.locator('#cardsSection')).toHaveCount(1);
+  // Panel top and first card top align on the wide two-column layout.
+  // The header height is pinned by explicit line-heights, so the offset
+  // does not drift with font metrics.
+  const panelBox = await box(page, '#panel');
+  const cardBox = await box(page, '#cardAdult');
+  expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(3);
+  // Stopping leaves the status line empty and hidden; the panel still
+  // shows Stopped with the preserved round and count.
+  await startAtBpm(page, 120);
+  await waitForCount(page, 3);
+  await page.click('#stop');
+  await expect(page.locator('#phase')).toHaveText('Stopped');
+  await expect(page.locator('#action')).toHaveText('Start new session');
+  await expect(page.locator('#message')).toHaveText('');
+  await expect(page.locator('#message')).toBeHidden();
 });
