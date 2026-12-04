@@ -92,18 +92,22 @@ test('cue 30 boundary, whole-second breath timer, no auto resume, one round per 
   await expect(page.locator('#breathTime')).not.toHaveText(/\.\d s/);
   // Hiding the timer changes nothing about timing or resume behavior.
   // Settings collapse on start; reopen them to reach the checkbox.
-  // Compare document-relative boxes: opening Settings scrolls the page.
-  const docBox = (sel) => page.evaluate((s) => {
-    const r = document.querySelector(s).getBoundingClientRect();
-    return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height };
-  }, sel);
-  const countBoxBefore = await docBox('#count');
+  // The panel is sticky, so clicking the checkbox may scroll the page
+  // and the panel with it: compare the count's offset inside the panel
+  // instead. Toggling the timer must not move the counter within it.
+  const countOffset = () => page.evaluate(() => {
+    const c = document.getElementById('count').getBoundingClientRect();
+    const p = document.getElementById('panel').getBoundingClientRect();
+    return { x: c.x - p.x, y: c.y - p.y, width: c.width, height: c.height };
+  });
   await page.click('#settingsDetails summary');
+  const offsetBefore = await countOffset();
   await page.locator('#showBreathTime').uncheck();
   await expect(page.locator('#breathTime')).toBeHidden();
-  expect(await docBox('#count')).toEqual(countBoxBefore);
+  expect(await countOffset()).toEqual(offsetBefore);
   await page.locator('#showBreathTime').check();
   await expect(page.locator('#breathTime')).toBeVisible();
+  expect(await countOffset()).toEqual(offsetBefore);
   // No automatic resume after several seconds in the breath phase.
   await page.waitForTimeout(3000);
   await expect(page.locator('#phase')).toHaveText('2 breaths — awaiting dispatcher');
@@ -344,7 +348,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.0.0', '2.1.0', '2.2.0', '2.3.0']) {
+    for (const v of ['2.1.0', '2.2.0', '2.3.0', '2.4.0']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -357,14 +361,14 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.4.0'); // current release
-  expect(names).toContain('cpr-counter-2.3.0'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.0'); // current release
+  expect(names).toContain('cpr-counter-2.4.0'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.3.0');
   expect(names).not.toContain('cpr-counter-2.2.0');
   expect(names).not.toContain('cpr-counter-2.1.0');
-  expect(names).not.toContain('cpr-counter-2.0.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.3.0').then((c) => c.match('/seed-2.3.0').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.4.0').then((c) => c.match('/seed-2.4.0').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -410,4 +414,108 @@ test('App details explain cue counts, both modes, Stop, Resume, and timing inter
   await expect(details).toContainText('does not time or confirm two breaths');
   await expect(details).toContainText('400 ms ahead');
   await expect(details).toContainText('frozen browser');
+});
+
+test('reference cards: five cards in order, collapsed, Narcan nested and collapsed, verbatim wording', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('#cardsSection .card');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.nth(0).locator(':scope > summary')).toHaveText('Adult CPR');
+  await expect(cards.nth(1).locator(':scope > summary')).toHaveText('Infant CPR (0–12 Months of Age)');
+  await expect(cards.nth(2).locator(':scope > summary')).toHaveText('Child CPR (1 Year to Puberty)');
+  await expect(cards.nth(3).locator(':scope > summary')).toHaveText('Choking');
+  await expect(cards.nth(4).locator(':scope > summary')).toHaveText('Rescue Breathing');
+  for (let i = 0; i < 5; i++) {
+    await expect(cards.nth(i)).not.toHaveAttribute('open', '');
+  }
+  const narcan = page.locator('#cardNarcan');
+  await expect(narcan).toHaveCount(1);
+  await expect(narcan.locator(':scope > summary')).toHaveText('Narcan Instructions');
+  await expect(narcan).not.toHaveAttribute('open', '');
+  // Verbatim spot-checks from the printed cards.
+  await expect(page.locator('#cardAdult')).toContainText('approximately 2 inches');
+  await expect(page.locator('#cardAdult')).toContainText('Do the 30 times');
+  await expect(page.locator('#cardAdult')).toContainText('2 quick breaths');
+  await expect(page.locator('#cardInfant')).toContainText('Place 2 fingers');
+  await expect(page.locator('#cardChild')).toContainText('GET HELP OR CALL 911 AS SOON AS POSSIBLE');
+});
+
+test('wide layout: metronome pins beside the cards and stays visible while they scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const panelBox = await box(page, '#panel');
+  const cardsBox = await box(page, '#cardsSection');
+  expect(cardsBox.x).toBeGreaterThan(panelBox.x + panelBox.width);
+  // Scroll the last card into view; the sticky panel must stay on screen.
+  await page.locator('#cardRescue').scrollIntoViewIfNeeded();
+  const panelAfter = await box(page, '#panel');
+  expect(panelAfter.y).toBeGreaterThanOrEqual(0);
+  expect(panelAfter.y + panelAfter.height).toBeLessThanOrEqual(800);
+  // The dock never appears on wide screens.
+  await expect(page.locator('#dock')).toBeHidden();
+});
+
+test('narrow layout: dock stays hidden until the panel scrolls away, then mirrors the session', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('#dock')).toBeHidden();
+  await startAtBpm(page, 120);
+  await waitForCount(page, 2);
+  // Scroll the panel fully out of view; the dock slides in with the same count.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.locator('#dock')).toBeVisible();
+  const dockCount = Number(await page.locator('#dockCountNum').textContent());
+  const panelCount = Number(await page.locator('#count').textContent());
+  expect(Math.abs(dockCount - panelCount)).toBeLessThanOrEqual(1);
+  await expect(page.locator('#dockPhase')).toContainText('Compressions');
+  // Dock Stop stops the shared session.
+  await page.click('#dockStop');
+  await expect(page.locator('#phase')).toHaveText('Stopped');
+  await expect(page.locator('#dockAction')).toHaveText('New session');
+  // Dock Start starts a new session.
+  await page.click('#dockAction');
+  await expect(page.locator('#phase')).toHaveText('Compressions', { timeout: 10000 });
+  await waitForCount(page, 1);
+});
+
+test('Narcan control looks like a normal button with an expand arrow', async ({ page }) => {
+  await page.goto('/');
+  const summary = page.locator('#cardNarcan > summary');
+  await expect(summary).toHaveText('Narcan Instructions');
+  const styles = await page.evaluate(() => {
+    const el = document.querySelector('#cardNarcan > summary');
+    const cs = getComputedStyle(el);
+    return { background: cs.backgroundColor, weight: cs.fontWeight, border: cs.borderTopWidth };
+  });
+  // Same background as the app's normal buttons, regular weight, no accent fill.
+  expect(styles.background).toBe('rgb(33, 50, 62)');
+  expect(Number(styles.weight)).toBeLessThanOrEqual(500);
+  expect(styles.border).toBe('1px');
+  // The expand arrow rotates when opened.
+  const arrowBefore = await page.evaluate(() => {
+    const el = document.querySelector('#cardNarcan > summary');
+    return getComputedStyle(el, '::before').transform;
+  });
+  await page.locator('#cardAdult > summary').click();
+  await expect(page.locator('#cardAdult')).toHaveAttribute('open', '');
+  await summary.click();
+  await expect(page.locator('#cardNarcan')).toHaveAttribute('open', '');
+  const arrowAfter = await page.evaluate(() => {
+    const el = document.querySelector('#cardNarcan > summary');
+    return getComputedStyle(el, '::before').transform;
+  });
+  expect(arrowAfter).not.toBe(arrowBefore);
+});
+
+test('settings controls do not overflow their grid in the two-column layout', async ({ page }) => {
+  for (const width of [900, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    const grid = await box(page, '.settings');
+    for (const sel of ['#bpm', '#mode', '#theme', '#volume', '#sound', '#visual']) {
+      const b = await box(page, sel);
+      expect(b.x).toBeGreaterThanOrEqual(grid.x - 1);
+      expect(b.x + b.width).toBeLessThanOrEqual(grid.x + grid.width + 1);
+    }
+  }
 });

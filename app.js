@@ -2,8 +2,8 @@
    Counter-only operation is allowed. Compatible with the optional update-manager.js.
    Unvalidated prototype: requires browser and workstation validation. */
 'use strict';
-const VERSION='2.4.0', Core=globalThis.CadenceCore;
-const ids=['offline','network','lockStatus','panel','pulse','round','count','denominator','phase','rateLabel','breathTime','action','stop','message','configSummary','settingsDetails','bpm','minus','plus','mode','theme','sound','visual','volume','gainValue','showBreathTime','testSound','install','fullscreen','update','refreshOffline'];
+const VERSION='2.5.0', Core=globalThis.CadenceCore;
+const ids=['offline','network','lockStatus','panel','pulse','round','count','denominator','phase','rateLabel','breathTime','action','stop','dock','dockPulse','dockCountNum','dockDenominator','dockPhase','dockSub','dockAction','dockStop','message','configSummary','settingsDetails','bpm','minus','plus','mode','theme','sound','visual','volume','gainValue','showBreathTime','testSound','install','fullscreen','update','refreshOffline'];
 const el=Object.fromEntries(ids.map(id=>[id,document.getElementById(id)]));
 let state='idle',round=1,count=0,mode='cycles',sound=false,visual=true;
 let ctx=null,master=null,tone=null,epoch=0,period=60/110,nextBeat=0,raf=0,lastFrame=0,lastPulse=null,lastBreathSecond=-1;
@@ -39,6 +39,20 @@ function render(){
  el.action.textContent=state==='starting'?'Starting…':state==='compressions'?'Compressions running':state==='breaths'?'Resume compressions':state==='fault'?'Restart session':state==='stopped'?'Start new session':'Start round 1';
  el.action.classList.toggle('resume',state==='breaths');
  el.stop.disabled=!busy;
+ // The compact dock mirrors the panel: same count, phase, labels, and
+ // controls, driven by this one state machine.
+ el.dockCountNum.textContent=count||'—';
+ el.dockDenominator.classList.toggle('vis-hidden',mode!=='cycles');
+ const shortPhase=state==='breaths'?'2 breaths':state==='compressions'?'Compressions':state==='starting'?'Starting':state==='fault'?'Interrupted':state==='stopped'?'Stopped':'Ready';
+ el.dockPhase.textContent=(mode==='cycles'?'Round '+round:'Continuous')+' · '+shortPhase;
+ el.dockSub.textContent=state==='breaths'&&el.showBreathTime.checked?el.breathTime.textContent:el.rateLabel.textContent;
+ // Compact labels: the dock is narrow, so it uses short forms of the
+ // panel button's labels for the same states.
+ el.dockAction.textContent=state==='starting'?'Starting…':state==='compressions'?'Running':state==='breaths'?'Resume':state==='fault'?'Restart':state==='stopped'?'New session':'Start';
+ el.dockAction.disabled=el.action.disabled;
+ el.dockAction.classList.toggle('resume',state==='breaths');
+ el.dockStop.disabled=el.stop.disabled;
+ el.dock.classList.toggle('breath',state==='breaths');
  el.round.textContent=mode==='cycles'?'Round '+round:'Continuous cadence';
  // Visibility (not display) keeps the count width and panel layout fixed
  // when the denominator or breath timer is not shown.
@@ -70,6 +84,7 @@ function stop(reason='Stopped. The round and count are preserved until you press
  cancelAnimationFrame(raf);
  cancelAudio();
  el.pulse.style.opacity='0';
+ el.dockPulse.classList.remove('on');
  if(releaseLock){releaseLock();releaseLock=null;}
  if(wake){const old=wake;wake=null;old.release().catch(()=>{});}
  render();message(reason);
@@ -187,36 +202,40 @@ function tick(now){
    queueBeat(epoch+nextBeat*period);nextBeat++;
   }
   if(snapshot.phase==='breaths'){
-   state='breaths';count=30;el.pulse.style.opacity='0';lastPulse='0';render();
+   state='breaths';count=30;el.pulse.style.opacity='0';el.dockPulse.classList.remove('on');lastPulse='0';render();
    message('Give 2 breaths, then press Resume compressions when the caller returns to compressions.');
   }else{
-   if(snapshot.count!==count){count=snapshot.count;el.count.textContent=count||'—';el.count.dataset.digits=String(count).length;}
+   if(snapshot.count!==count){count=snapshot.count;el.count.textContent=count||'—';el.count.dataset.digits=String(count).length;el.dockCountNum.textContent=count;}
    // Only touch the pulse style when its state actually changes.
    const opacity=visual&&snapshot.pulse?'1':'0';
-   if(opacity!==lastPulse){el.pulse.style.opacity=opacity;lastPulse=opacity;}
+   if(opacity!==lastPulse){el.pulse.style.opacity=opacity;el.dockPulse.classList.toggle('on',opacity==='1');lastPulse=opacity;}
   }
  }
  if(state==='breaths'){
   // Whole seconds only, updated when the second changes, measured from
   // the last scheduled compression cue (cue 30 at epoch + 29 periods).
   const since=Math.floor(Math.max(0,clock-(epoch+29*period)));
-  if(since!==lastBreathSecond){lastBreathSecond=since;el.breathTime.textContent='Since last cue: '+since+' s';}
+  if(since!==lastBreathSecond){lastBreathSecond=since;el.breathTime.textContent='Since last cue: '+since+' s';if(el.showBreathTime.checked)el.dockSub.textContent=el.breathTime.textContent;}
  }
  raf=requestAnimationFrame(tick);
 }
-el.action.addEventListener('click',event=>{
+// One handler drives Start/Resume from both the panel and the dock.
+function onAction(event){
  if(event.detail>1)return;
  if(state==='breaths'){
   if(document.hidden||ctx.state!=='running'){stop('Session stopped — the audio clock is unavailable, so the session cannot resume. Press Restart session to begin again.',true);return;}
   cancelAnimationFrame(raf);round++;beginRound();message('');
  }else if(!active())start();
-});
+}
+el.action.addEventListener('click',onAction);
+el.dockAction.addEventListener('click',onAction);
 for(const button of document.querySelectorAll('button')){
  button.addEventListener('keydown',event=>{
   if(event.repeat&&(event.key===' '||event.key==='Enter'))event.preventDefault();
  });
 }
 el.stop.addEventListener('click',()=>stop());
+el.dockStop.addEventListener('click',()=>stop());
 el.bpm.addEventListener('input',validate);
 for(const [id,delta] of [['minus',-1],['plus',1]]){
  el[id].addEventListener('click',()=>{
@@ -286,6 +305,27 @@ el.install.addEventListener('click',async()=>{
  if(installPrompt){await installPrompt.prompt();installPrompt=null;el.install.hidden=true;}
 });
 window.addEventListener('appinstalled',()=>{el.install.hidden=true;});
+
+// Compact dock: on narrow screens it slides in only while the big panel
+// is scrolled out of view. On wide screens the panel is sticky, so the
+// dock never appears (see also the CSS display:none at >=900px). The dock
+// is inert while hidden so its buttons stay out of the tab order.
+const narrow=()=>window.matchMedia('(max-width: 899px)').matches;
+function updateDock(){
+ const show=narrow()&&el.panel.getBoundingClientRect().bottom<=0;
+ el.dock.classList.toggle('visible',show);
+ el.dock.inert=!show;
+}
+if('IntersectionObserver'in window){
+ new IntersectionObserver(entries=>{
+  if(!entries[0])return;
+  const show=narrow()&&!entries[0].isIntersecting;
+  el.dock.classList.toggle('visible',show);
+  el.dock.inert=!show;
+ },{threshold:0}).observe(el.panel);
+}
+window.addEventListener('resize',updateDock);
+el.dock.inert=true;
 
 validate();render();
 // In short landscape the panel and primary controls come first; keep
