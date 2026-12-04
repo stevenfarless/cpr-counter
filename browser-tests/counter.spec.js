@@ -525,7 +525,6 @@ test('settings controls do not overflow their grid in the two-column layout', as
 });
 
 test('cleanup: no cards heading or intro, no stopped message, panel top aligns with first card', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   // The reference-cards heading and its intro paragraph are gone.
   await expect(page.locator('#cardsHeading')).toHaveCount(0);
@@ -534,11 +533,20 @@ test('cleanup: no cards heading or intro, no stopped message, panel top aligns w
   // Panel top and first card top align on the wide two-column layout.
   // The header height is pinned by explicit line-heights, so the offset
   // does not drift with font metrics.
-  const panelBox = await box(page, '#panel');
-  const cardBox = await box(page, '#cardAdult');
-  expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(3);
+  for (const width of [1024, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 800 });
+    const panelBox = await box(page, '#panel');
+    const cardBox = await box(page, '#cardAdult');
+    expect(Math.abs(panelBox.y - cardBox.y)).toBeLessThanOrEqual(3);
+  }
+  // And in short landscape, where the offset is smaller.
+  await page.setViewportSize({ width: 900, height: 400 });
+  const shortPanelBox = await box(page, '#panel');
+  const shortCardBox = await box(page, '#cardAdult');
+  expect(Math.abs(shortPanelBox.y - shortCardBox.y)).toBeLessThanOrEqual(3);
   // Stopping leaves the status line empty and hidden; the panel still
   // shows Stopped with the preserved round and count.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await startAtBpm(page, 120);
   await waitForCount(page, 3);
   await page.click('#stop');
