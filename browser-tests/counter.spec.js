@@ -9,8 +9,23 @@ async function box(page, selector) {
   return page.locator(selector).boundingBox();
 }
 
+async function openSettings(page) {
+  // The settings controls live in the sheet; open it if it is closed.
+  if (!(await page.locator('#settingsDialog').isVisible())) {
+    await page.click('#settingsButton');
+    await expect(page.locator('#settingsDialog')).toBeVisible();
+  }
+}
+
+async function waitForSheetSettled(page) {
+  // The sheet slides in over 180ms; box measurements taken mid-animation
+  // catch it partway across. Wait it out before measuring.
+  await page.waitForTimeout(300);
+}
+
 async function startAtBpm(page, bpm) {
   if (bpm) {
+    await openSettings(page);
     await page.fill('#bpm', String(bpm));
   }
   await page.click('#action');
@@ -39,19 +54,21 @@ test.afterEach(async ({ page }) => {
   await stopIfRunning(page).catch(() => {});
 });
 
-test('fresh launch: labels, defaults, and configuration summary', async ({ page }) => {
+test('fresh launch: labels and defaults', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#action')).toHaveText('Start round 1');
   await expect(page.locator('#stop')).toBeDisabled();
   await expect(page.locator('#count')).toHaveText('—');
   await expect(page.locator('#phase')).toHaveText('Ready');
-  await expect(page.locator('#configSummary')).toHaveText('110 BPM · 30:2 · Sound off · Visual pulse on');
-  await expect(page.locator('#settingsDetails')).toHaveAttribute('open', '');
+  // The settings sheet starts closed; the header button opens it.
+  await expect(page.locator('#settingsDialog')).not.toBeVisible();
+  await expect(page.locator('#settingsButton')).toBeVisible();
   await expect(page.locator('footer')).toContainText('Unvalidated prototype');
 });
 
 test('invalid BPM is rejected and the session stays idle', async ({ page }) => {
   await page.goto('/');
+  await openSettings(page);
   await page.fill('#bpm', '99');
   await page.click('#action');
   await expect(page.locator('#phase')).toHaveText('Ready');
@@ -64,19 +81,22 @@ test('invalid BPM is rejected and the session stays idle', async ({ page }) => {
 test('counter-only start works and output toggles do not stop the counter', async ({ page }) => {
   await page.goto('/');
   // Both outputs off: sound starts off; turn the visual pulse off too.
+  await openSettings(page);
   await page.click('#visual');
-  await expect(page.locator('#configSummary')).toContainText('Counter only');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#visual')).toHaveAttribute('aria-pressed', 'false');
   await page.click('#action');
   await expect(page.locator('#phase')).toHaveText('Compressions', { timeout: 10000 });
   await waitForCount(page, 2);
-  // Settings collapse on start; reopen them to reach the output toggles.
-  await page.click('#settingsDetails summary');
+  // The sheet closes on start; reopen it to reach the output toggles.
+  await page.click('#settingsButton');
   // Re-enable sound mid-session, then disable it again: counting continues.
   await page.click('#sound');
-  await expect(page.locator('#configSummary')).toContainText('Sound on');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true');
   await waitForCount(page, 4);
   await page.click('#sound');
-  await expect(page.locator('#configSummary')).toContainText('Counter only');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#visual')).toHaveAttribute('aria-pressed', 'false');
   await waitForCount(page, 6);
 });
 
@@ -91,7 +111,7 @@ test('cue 30 boundary, whole-second breath timer, no auto resume, one round per 
   await expect(page.locator('#breathTime')).toHaveText(/Since last cue: \d+ s/);
   await expect(page.locator('#breathTime')).not.toHaveText(/\.\d s/);
   // Hiding the timer changes nothing about timing or resume behavior.
-  // Settings collapse on start; reopen them to reach the checkbox.
+  // The sheet closes on start; reopen it to reach the checkbox.
   // The panel is sticky, so clicking the checkbox may scroll the page
   // and the panel with it: compare the count's offset inside the panel
   // instead. Toggling the timer must not move the counter within it.
@@ -100,7 +120,7 @@ test('cue 30 boundary, whole-second breath timer, no auto resume, one round per 
     const p = document.getElementById('panel').getBoundingClientRect();
     return { x: c.x - p.x, y: c.y - p.y, width: c.width, height: c.height };
   });
-  await page.click('#settingsDetails summary');
+  await page.click('#settingsButton');
   const offsetBefore = await countOffset();
   await page.locator('#showBreathTime').uncheck();
   await expect(page.locator('#breathTime')).toBeHidden();
@@ -134,13 +154,14 @@ test('Stop preserves round and count; a new session resets to round 1, cue 1', a
   await waitForCount(page, 1);
 });
 
-test('settings collapse on start and the summary stays visible', async ({ page }) => {
+test('settings sheet closes on start', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#settingsDetails')).toHaveAttribute('open', '');
+  // The sheet starts closed; open it, then start a round: it closes.
+  await expect(page.locator('#settingsDialog')).not.toBeVisible();
+  await page.click('#settingsButton');
+  await expect(page.locator('#settingsDialog')).toBeVisible();
   await startAtBpm(page, 120);
-  await expect(page.locator('#settingsDetails')).not.toHaveAttribute('open', '');
-  await expect(page.locator('#configSummary')).toBeVisible();
-  await expect(page.locator('#configSummary')).toHaveText('120 BPM · 30:2 · Sound off · Visual pulse on');
+  await expect(page.locator('#settingsDialog')).not.toBeVisible();
 });
 
 test('counter and primary controls do not move across counts 9, 10, 29, 30 and breath', async ({ page }) => {
@@ -254,6 +275,7 @@ test('double activation does not perform multiple transitions', async ({ page })
 
 test('computed styles: panel status text is white with 4.5:1 contrast in every theme', async ({ page }) => {
   await page.goto('/');
+  await openSettings(page);
   const luminance = (rgb) => {
     const [r, g, b] = rgb.map((v) => {
       const s = v / 255;
@@ -310,10 +332,10 @@ test('short landscape keeps Start and Stop reachable; labels do not clip at 200%
   }
 });
 
-test('narrow portrait keeps the counter, controls, and summary visible', async ({ page }) => {
+test('narrow portrait keeps the counter and controls visible', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  for (const sel of ['#count', '#action', '#stop', '#configSummary', '#settingsDetails summary']) {
+  for (const sel of ['#count', '#action', '#stop', '#settingsButton']) {
     await expect(page.locator(sel)).toBeVisible();
   }
   await startAtBpm(page, 120);
@@ -348,7 +370,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2']) {
+    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -361,8 +383,9 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.3'); // current release
-  expect(names).toContain('cpr-counter-2.5.2'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.4'); // current release
+  expect(names).toContain('cpr-counter-2.5.3'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.5.2');
   expect(names).not.toContain('cpr-counter-2.5.1');
   expect(names).not.toContain('cpr-counter-2.5.0');
   expect(names).not.toContain('cpr-counter-2.4.0');
@@ -370,7 +393,7 @@ test('service worker keeps only the current and previous version caches', async 
   expect(names).not.toContain('cpr-counter-2.2.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.5.2').then((c) => c.match('/seed-2.5.2').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.3').then((c) => c.match('/seed-2.5.3').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -395,20 +418,19 @@ test('simulation harness is isolated: scenarios work, normal app is untouched', 
 
 test('CPR reference and FAQ are present in the application page', async ({ page }) => {
   await page.goto('/');
-  const reference = page.locator('#referenceDetails');
-  await expect(reference).toBeAttached();
-  const referenceSummary = reference.locator(':scope > summary');
-  await expect(referenceSummary).toHaveText('CPR reference & frequently asked questions');
-  await referenceSummary.click();
-  await expect(reference).toContainText('100–120 compressions per minute');
-  await expect(reference).toContainText('Hands-Only CPR');
-  await expect(reference).toContainText('25 November 2026');
-  await expect(reference.locator('a[href^="https://"]')).toHaveCount(6);
+  await page.click('#faqButton');
+  const dialog = page.locator('#faqDialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#faqTitle')).toHaveText('CPR reference & frequently asked questions');
+  await expect(dialog).toContainText('100–120 compressions per minute');
+  await expect(dialog).toContainText('Hands-Only CPR');
+  await expect(dialog).toContainText('25 November 2026');
+  await expect(dialog.locator('a[href^="https://"]')).toHaveCount(6);
 });
 
 test('App details explain cue counts, both modes, Stop, Resume, and timing interruptions', async ({ page }) => {
   await page.goto('/');
-  await page.locator('#appDetails summary').click();
+  await page.locator('#appDetailsButton').click();
   const details = page.locator('#countingHelp').locator('..');
   await expect(details).toContainText('scheduled metronome cue');
   await expect(details).toContainText('Continuous cadence');
@@ -512,10 +534,12 @@ test('Narcan control looks like a normal button with an expand arrow', async ({ 
   expect(arrowAfter).not.toBe(arrowBefore);
 });
 
-test('settings controls do not overflow their grid in the two-column layout', async ({ page }) => {
+test('settings controls do not overflow the sheet', async ({ page }) => {
   for (const width of [900, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
+    await page.click('#settingsButton');
+    await waitForSheetSettled(page);
     const grid = await box(page, '.settings');
     for (const sel of ['#bpm', '#mode', '#theme', '#volume', '#sound', '#visual']) {
       const b = await box(page, sel);
@@ -578,4 +602,73 @@ test('reference cards behave as an accordion: opening one closes the others', as
   await expect(cards.nth(2)).not.toHaveAttribute('open', '');
   await cards.nth(4).locator(':scope > summary').click();
   await expect(cards.nth(4)).not.toHaveAttribute('open', '');
+});
+
+test('settings sheet opens beside the panel and closes from its button and Esc', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const sheet = page.locator('#settingsDialog');
+  await expect(sheet).not.toBeVisible();
+  await page.click('#settingsButton');
+  await expect(sheet).toBeVisible();
+  await waitForSheetSettled(page);
+  // The sheet sits to the right of the metronome panel, never over it.
+  const panelBox = await box(page, '#panel');
+  const sheetBox = await box(page, '#settingsDialog');
+  expect(sheetBox.x).toBeGreaterThanOrEqual(panelBox.x + panelBox.width);
+  // The metronome stays usable while the sheet is open.
+  await page.click('#action');
+  await expect(page.locator('#phase')).toHaveText('Compressions', { timeout: 10000 });
+  await expect(sheet).not.toBeVisible();
+  // Reopen from the header button, then close with Esc.
+  await page.click('#settingsButton');
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).not.toBeVisible();
+  // Reopen and close from the sheet's own close button.
+  await page.click('#settingsButton');
+  await expect(sheet).toBeVisible();
+  await page.click('#settingsClose');
+  await expect(sheet).not.toBeVisible();
+  await page.click('#stop');
+});
+
+test('footer opens the App details and reference dialogs', async ({ page }) => {
+  await page.goto('/');
+  const appDialog = page.locator('#appDetailsDialog');
+  const faqDialog = page.locator('#faqDialog');
+  await expect(appDialog).not.toBeVisible();
+  await expect(faqDialog).not.toBeVisible();
+  await page.click('#appDetailsButton');
+  await expect(appDialog).toBeVisible();
+  await expect(appDialog).toContainText('Offline & session status');
+  await page.click('#appDetailsClose');
+  await expect(appDialog).not.toBeVisible();
+  // The reference dialog closes with Esc.
+  await page.click('#faqButton');
+  await expect(faqDialog).toBeVisible();
+  await expect(faqDialog).toContainText('Hands-Only CPR');
+  await page.keyboard.press('Escape');
+  await expect(faqDialog).not.toBeVisible();
+});
+
+test('right column holds only the reference cards', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#settingsDetails')).toHaveCount(0);
+  await expect(page.locator('#appDetails')).toHaveCount(0);
+  await expect(page.locator('#referenceDetails')).toHaveCount(0);
+  const children = await page.locator('.content-col').evaluate((el) =>
+    [...el.children].map((c) => c.id || c.tagName));
+  expect(children).toEqual(['cardsSection']);
+});
+
+test('settings sheet is full-width on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.click('#settingsButton');
+  await waitForSheetSettled(page);
+  const sheet = await box(page, '#settingsDialog');
+  expect(sheet.x).toBe(0);
+  expect(sheet.width).toBe(390);
+  await expect(page.locator('#bpm')).toBeVisible();
 });
