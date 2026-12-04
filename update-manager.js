@@ -1,7 +1,7 @@
 /* CPR Counter update UI. Loaded after app.js; relies on the original app globals. */
 'use strict';
 (() => {
- const RELEASE='2.5.6', PROTOCOL=1; let reg=null, checking=false, applying=false, pending=null;
+ const RELEASE='2.5.7', PROTOCOL=1; let reg=null, checking=false, applying=false, pending=null;
  const details=document.getElementById('appDetailsBody');
  const main=document.querySelector('main');
  if(!details||!main)return;
@@ -54,8 +54,15 @@
   if(!offline)return;
   offline.textContent='Checking cached files…';if(offlineButton)offlineButton.disabled=true;
   try{
-   const info=await rpc(navigator.serviceWorker.controller,{type:'RELEASE_INFO'});
-   offline.textContent=info.ready&&info.version===RELEASE?'Offline files verified · v'+RELEASE:'Offline files not verified for this release';
+   // Ask the controller and the waiting worker: after a new release the
+   // page runs the new files while the controller is still the old worker,
+   // so the controller alone reports the old version. Either one reporting
+   // the current release ready means the offline files are verified.
+   const workers=[navigator.serviceWorker.controller, reg?.waiting].filter(Boolean);
+   if(!workers.length)throw Error('No service worker is available.');
+   const results=await Promise.allSettled(workers.map(w=>rpc(w,{type:'RELEASE_INFO'})));
+   const verified=results.some(r=>r.status==='fulfilled'&&r.value.ready&&r.value.version===RELEASE);
+   offline.textContent=verified?'Offline files verified · v'+RELEASE:'Offline files not verified for this release';
   }catch{offline.textContent='Offline setup incomplete or check failed';}
   finally{if(offlineButton)offlineButton.disabled=busy();}
  }

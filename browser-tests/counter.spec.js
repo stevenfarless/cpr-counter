@@ -370,7 +370,7 @@ test('service worker keeps only the current and previous version caches', async 
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   // Seed the caches past releases left behind.
   await page.evaluate(async () => {
-    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3', '2.5.4', '2.5.5']) {
+    for (const v of ['2.2.0', '2.3.0', '2.4.0', '2.5.0', '2.5.1', '2.5.2', '2.5.3', '2.5.4', '2.5.5', '2.5.6']) {
       const c = await caches.open('cpr-counter-' + v);
       await c.put('/seed-' + v, new Response('seed'));
     }
@@ -383,8 +383,9 @@ test('service worker keeps only the current and previous version caches', async 
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
   const names = await page.evaluate(() => caches.keys());
-  expect(names).toContain('cpr-counter-2.5.6'); // current release
-  expect(names).toContain('cpr-counter-2.5.5'); // previous release kept
+  expect(names).toContain('cpr-counter-2.5.7'); // current release
+  expect(names).toContain('cpr-counter-2.5.6'); // previous release kept
+  expect(names).not.toContain('cpr-counter-2.5.5');
   expect(names).not.toContain('cpr-counter-2.5.4');
   expect(names).not.toContain('cpr-counter-2.5.3');
   expect(names).not.toContain('cpr-counter-2.5.2');
@@ -395,7 +396,7 @@ test('service worker keeps only the current and previous version caches', async 
   expect(names).not.toContain('cpr-counter-2.2.0');
   // The pruned caches are gone, the kept ones still serve, and the app
   // still works offline after the cleanup.
-  await page.evaluate(() => caches.open('cpr-counter-2.5.5').then((c) => c.match('/seed-2.5.5').then((r) => r.text())));
+  await page.evaluate(() => caches.open('cpr-counter-2.5.6').then((c) => c.match('/seed-2.5.6').then((r) => r.text())));
   await expect(page.locator('#action')).toHaveText('Start round 1');
 });
 
@@ -734,4 +735,39 @@ test('mobile section gaps share one rhythm', async ({ page }) => {
     expect(gap).toBeGreaterThanOrEqual(15);
     expect(gap).toBeLessThanOrEqual(17);
   }
+});
+
+test('offline check verifies via the waiting worker when the controller is stale', async ({ page }) => {
+  // Reproduce the reported bug: after a new release, the page runs the new
+  // files while the controller is still the old worker (it only changes
+  // when Update now is tapped). The check must still report verified
+  // because the waiting worker has the current release ready.
+  // Serve an old worker (2.5.6) first so it installs and controls.
+  // NB: page.route does not intercept service-worker script fetches;
+  // context.route does.
+  let swVersion = '2.5.6';
+  await page.context().route('**/sw.js', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace(/VERSION='[^']*'/, `VERSION='${swVersion}'`);
+    await route.fulfill({ response: res, body });
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
+  // Now serve the current worker and install it; it stays waiting (no
+  // reload, so it cannot take over yet). The controller is still old.
+  swVersion = '2.5.7';
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg.update();
+  });
+  await page.waitForFunction(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    return !!reg?.waiting;
+  }, null, { timeout: 15000 });
+  // Re-run the check from the App details dialog. It must report verified
+  // via the waiting worker, even though the controller is stale.
+  await page.click('#appDetailsButton');
+  await page.click('#refreshOffline');
+  await page.waitForFunction(() => document.getElementById('offline').textContent.includes('Offline files verified'), null, { timeout: 15000 });
+  await expect(page.locator('#offline')).toContainText('v2.5.7');
 });

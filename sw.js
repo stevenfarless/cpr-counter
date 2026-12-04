@@ -1,6 +1,6 @@
 /* CPR Counter release worker. Deploy all files atomically. */
 'use strict';
-const VERSION='2.5.6',PROTOCOL=1,CACHE='cpr-counter-'+VERSION;const ASSETS=['./','./index.html','./styles.css','./core.js','./app.js','./update-manager.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const VERSION='2.5.7',PROTOCOL=1,CACHE='cpr-counter-'+VERSION;const ASSETS=['./','./index.html','./styles.css','./core.js','./app.js','./update-manager.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const absolute=p=>new URL(p,self.registration.scope).href;
 async function info(){
  const cache=await caches.open(CACHE);
